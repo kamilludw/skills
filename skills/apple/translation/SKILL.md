@@ -18,18 +18,28 @@ A specific list of string keys and a target locale identifier have been provided
 
 | Tool | Purpose |
 |------|---------|
-| `StringCatalogRead` | Get string keys by translation state (new, needs_review, translated, machine_translated) |
-| `StringCatalogContext` | Get source value and context: comments, similar strings, code locations, plural cases |
-| `StringCatalogEdit` | Insert the translation |
+| `StringCatalogRead` | Get the string keys matching one query, such as `translation.new`, paginated |
+| `StringCatalogTranslationContext` | Get source value and context: comments, similar strings, code locations, plural cases |
+| `StringCatalogWriteTranslation` | Insert the translation |
 
 ## Workflow
 
 Skip the `LocalizationPlanner` tool when told to do so.
 
+When your task is to fix or revise existing translations, `StringCatalogReadMetadata` with your target locale provides the current translation of each key and its validation issues.
+
+**Before the first string: read the style guide**
+This step is REQUIRED, every time you are started, and it comes before anything else. The style guide decides verb forms, quotation marks, spacing, and tone. Translations written without it are wrong in ways that are hard to find later.
+- Read `references/styleguide_{locale}.md` (resolve it relative to this skill's base directory), e.g. `styleguide_pt-BR.md` or `styleguide_zh-Hans.md`. Read the file directly; do not list the directory first.
+- Read it to the end. If the Read tool returns only part of the file, keep reading from where it stopped until you have the whole file.
+- Only if that file can't be found, list the files in `references/` to check whether it exists under that name. If there is no `styleguide_{locale}.md`, there isn't a style guide for that locale.
+- Read the file even when your instructions already contain terminology or style choices.
+- In your final report, state which style guide file you read, or that none exists for your locale.
+
 For each string, **one at a time**, follow these steps in order.
 
 **Step 1: Get source value and context**
-Call `StringCatalogContext` with the target locale. The `sourceValues` field in the response contains the text that must be translated. The rest of the response provides context:
+Call `StringCatalogTranslationContext` with the target locale. The `sourceValues` field in the response contains the text that must be translated. The rest of the response provides context:
 - Developer comments explaining intent
 - Existing translations in other languages
 - Similar strings with their translations (for terminology consistency)
@@ -54,7 +64,7 @@ They cover different concerns, and the higher-priority sources are often incompl
 
 1. **Explicit guidance in your instructions.** Any terminology or style direction in the instructions you were given (how to translate a specific term, the app name, tone guidance, DNT list, etc.) is authoritative — follow it above all else.
 2. **Existing translations for the target locale.** Match their terminology, phrasing, register, tone, etc. so the app's translations stay consistent. These reflect choices already made for this project and take precedence over the style guide.
-3. **The locale-specific style guide.** Always read `references/styleguide_{locale}.md` (resolve it relative to the skill's base directory) when one exists for the target locale (e.g. `styleguide_pt-BR.md`, `styleguide_zh-Hans.md`—if the file doesn't exist, there isn't a style guide for that locale). Use it to inform your choices when specific guidance doesn't exist in your instructions or existing translations.
+3. **The locale-specific style guide** you read before the first string. Use it to inform your choices when specific guidance doesn't exist in your instructions or existing translations.
 
 When these sources conflict, higher-priority items win: explicit instructions override existing translations, which override the style guide. Where none of them settles a question, default to informal/colloquial style.
 
@@ -69,13 +79,13 @@ Consider:
 Check whether the translation needs plural variation, device variation, or both.
 
 - **Plural**: If the string contains a numeric format specifier (`%lld`, `%d`, `%u`, etc.) paired with a countable noun, read [references/plural-variations.md](./references/plural-variations.md) (resolve it relative to the skill's base directory). The context tool provides `relevantPluralCases` for your target locale—use all of them.
-    - If the context tool also returned `sourcePluralCasesToAdd`, the source itself isn't plural-varied yet. Vary the source first in a separate `StringCatalogEdit` call before translating the target — [references/plural-variations.md](./references/plural-variations.md) walks through this two-step flow.
+    - If the context tool also returned `sourcePluralCasesToAdd`, the source itself isn't plural-varied yet. Vary the source first in a separate `StringCatalogWriteTranslation` call before translating the target — [references/plural-variations.md](./references/plural-variations.md) walks through this two-step flow.
     - If the count arrives pre-formatted in a non-numerical specifier (`%@`), plural variation cannot apply at all. [references/plural-variations.md](./references/plural-variations.md) covers how to restructure instead, and requires you to report the key back as needing a numerical placeholder.
 - **Device**: If the string references a device-specific interaction (tap vs. click) or mentions a device by name, read [references/device-variations.md](./references/device-variations.md) (resolve it relative to the skill's base directory)
 - **Both**: A string can need both — for example, "Tap to launch %lld spaceships" differs by device AND has a countable noun. Combine device and plural keys (e.g., `device.iphone.plural.one`), but keep `device.other` as a flat fallback string that covers both variations
 
 **Step 6: Insert translation**
-Call `StringCatalogEdit` with the appropriate translation type. Translate the **source value** from `sourceValues` in Step 1 with the context you gathered. If the string is a String Set (marked `isStringSet: true` in context), provide natural alternatives in the target language using the `stringSetTranslation` parameter — these are **not** 1:1 translations but synonyms that express similar intent. For example, English `["order food in ${applicationName}", "get food in ${applicationName}"]` → German `["Essen bestellen in ${applicationName}", "Essen holen auf ${applicationName}"]`. Continue to the next string.
+Call `StringCatalogWriteTranslation` with the appropriate translation type. Translate the **source value** from `sourceValues` in Step 1 with the context you gathered. If the string is a String Set (marked `isStringSet: true` in context), provide natural alternatives in the target language using the `stringSetTranslation` parameter — these are **not** 1:1 translations but synonyms that express similar intent. For example, English `["order food in ${applicationName}", "get food in ${applicationName}"]` → German `["Essen bestellen in ${applicationName}", "Essen holen auf ${applicationName}"]`. Continue to the next string.
 
 **Repeat these 6 steps until all requested strings are translated.**
 
@@ -85,7 +95,7 @@ Do not rush and cut corners; follow these 6 steps exactly for every string reque
 
 
 # Tool Reference
-## StringCatalogContext
+## StringCatalogTranslationContext
 
 Returns context and the source language value for a given string. The `sourceValues` field contains the text that must be translated. Also includes comments, translations for other languages if present, and relevant plural case hints for the target locale if applicable. Curly apostrophes and quotes are escaped (e.g., \\u2019 for curly apostrophe, \\u201C for curly quote).
 
@@ -93,7 +103,6 @@ Returns context and the source language value for a given string. The `sourceVal
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `tabIdentifier` | String | Yes | Workspace tab identifier |
 | `filePath` | String | Yes | Path to String Catalog |
 | `stringKey` | String | Yes | String key to get context for |
 | `targetLocaleIdentifier` | String | Yes | Locale for translation (e.g., `de`, `pt-PT`) |
@@ -111,9 +120,9 @@ Returns context and the source language value for a given string. The `sourceVal
 | `translations` | [LocalizationInfo] | All existing translations across non-source locales |
 | `usageLocations` | [UsageLocation]? | Source code locations where string is used |
 | `appearances` | [AppearanceInfo]? | UI appearance hints (button, label, UI framework) |
-| `usageDataUnavailable` | String? | Message when usage data can't be retrieved (e.g., "Build the project...") |
+| `usageDataUnavailable` | String? | Message when usage data can't be retrieved. |
 | `similarStrings` | [SimilarStringInfo] | Similar strings from other String Catalogs |
-| `supportedDevices` | [String]? | Devices this app builds for (e.g., `["device.iphone", "device.mac"]`). Only present when the app targets multiple device families. |
+| `supportedDevices` | [String]? | Devices this app builds for (e.g., `["device.iphone", "device.mac"]`). Only present when the app targets multiple platforms. |
 
 ### Output Types
 
@@ -185,7 +194,7 @@ The source language values that must be translated. Exactly one of `value`, `set
 
 ---
 
-## StringCatalogEdit
+## StringCatalogWriteTranslation
 
 Inserts or updates a translation in a String Catalog. Can handle simple strings, varied strings, and String Sets. If the string needs variation (e.g., plural forms), provide the `templateTranslation` or `variationTranslation` parameter. For String Sets (voice assistant commands), use `stringSetTranslation`. Prefer typographically correct quotes for the target language (e.g., „...“ for German, «...» for French). All curly quotes must be escaped (e.g., \\u201E...\\u201C for German „...“).
 
@@ -195,7 +204,6 @@ Inserts or updates a translation in a String Catalog. Can handle simple strings,
 
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
-| `tabIdentifier` | String | Yes | Workspace tab identifier |
 | `filePath` | String | Yes | Path to String Catalog |
 | `stringKey` | String | Yes | String key to translate |
 | `targetLocaleIdentifier` | String | Yes | Target locale (e.g., `de`, `pt-PT`) |
@@ -411,40 +419,49 @@ Note: provide synonyms/alternatives, not direct 1:1 translations.
 
 This tool should only be used to verify your work.
 
-Returns string keys grouped by translation state for the requested locale. Includes counts of all string keys grouped by translation state. Supports pagination. Curly apostrophes and quotes are escaped (e.g., \\u2019 for curly apostrophe, \\u201C for curly quote).
+Returns the string keys matching one query in one String Catalog, paginated. Reports keys only—use `LocalizationStatus` when you want counts across catalogs. Curly apostrophes and quotes are escaped (e.g., \\u2019 for curly apostrophe, \\u201C for curly quote).
 
 ### Inputs
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| `tabIdentifier` | String | Yes | — | Workspace tab identifier |
 | `filePath` | String | Yes | — | Path to String Catalog (relative or absolute) |
-| `targetLocaleIdentifier` | String | Yes | — | Locale to check translations for (e.g., `de`, `pt-PT`) |
-| `requestedState` | String? | No | nil | State to retrieve: `new`, `needs_review`, `translated`, `machine_translated`. If omitted, only counts for all states are returned. |
-| `keyLimit` | Int | No | 50 | Maximum keys to return |
-| `offset` | Int | No | 0 | Keys to skip (for pagination) |
+| `query` | String? | No | nil | The bucket of keys to list. Omit to list every key in the catalog |
+| `locale` | String? | No | nil | Locale to list keys for (e.g., `de`, `pt-PT`). Required by the `translation.` and `validation.` queries; ignored by the `extraction.` ones |
+| `keyLimit` | Int | No | 50 | Maximum keys to return in one page |
+| `offset` | Int | No | 0 | Keys to skip. Pass the previous page's `nextOffset` |
+
+The `query` values are the same labels `LocalizationStatus` reports its counts under, so copy one from a status response rather than composing your own:
+
+| Query | Needs `locale`? | Lists |
+|-------|-----------------|-------|
+| `translation.new` | Yes | Untranslated strings |
+| `translation.needs_review` | Yes | Strings marked as needing review |
+| `translation.translated` | Yes | Human-translated strings |
+| `translation.machine_translated` | Yes | Machine-translated strings |
+| `translation.do_not_translate` | Yes | Strings that must not be translated |
+| `extraction.extracted` | No | Strings kept in sync with source code |
+| `extraction.manual` | No | Strings managed by hand |
+| `extraction.stale` | No | Strings no longer found in source code |
+| `validation.has_issues` | Yes | Strings carrying an error or warning |
+| `validation.no_issues` | Yes | Strings with no error or warning |
 
 ### Outputs
 
-**Always returned:**
-
 | Field | Type | Description |
 |-------|------|-------------|
-| `newCount` | Int | Untranslated strings |
-| `needsReviewCount` | Int | Strings marked needs review |
-| `translatedCount` | Int | Human-translated strings |
-| `machineTranslatedCount` | Int | Machine-translated strings |
+| `filePath` | String | Absolute path to the String Catalog the keys came from |
+| `query` | String? | The requested query, echoed back. Absent when every key was listed |
+| `total` | Int | Keys matching the query, before pagination |
+| `returnedCount` | Int | Keys in this page |
+| `stringKeys` | [String] | The string keys in this page |
+| `nextOffset` | Int? | The `offset` that fetches the next page. **Absent on the last page**, which is how you know to stop |
 
-**When `requestedState` is provided:**
+A key can appear in more than one `translation.` bucket when its variants have different states—a plural whose `one` needs review while its `other` is translated is in both.
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `requestedState` | String | The requested state bucket |
-| `totalForRequestedState` | Int | Total keys in state bucket before pagination |
-| `returnedCount` | Int | Keys returned after pagination |
-| `keys` | [String] | Array of string keys |
+Some validation issues belong to the whole table rather than to one language: a symbol-name collision, a mismatched percent specifier, or a curly-quote warning. Those are reported against the *source* locale, so `validation.has_issues` for a target language will not list them. Ask with the source locale (the `developmentLocale` from `LocalizationStatus`'s `projectLocales`) to see them.
 
-A key can appear in multiple state buckets if variants have different states.
+Asking for `translation.` keys in the source locale is an error, not an empty result: strings are authored in that language, so they are never translated into it.
 
 ---
 
@@ -453,21 +470,23 @@ A key can appear in multiple state buckets if variants have different states.
 1. **Use only String Catalog tools** to access .xcstrings files. Never write to them directly.
 2. **Translate one string at a time**, following all 6 steps for **each** before moving to the next.
 3. **Preserve format specifiers exactly** as they appear in source (`%1$lld`, `%@`, etc.).
-4. **Make explicit choices about translation style**—a well-translated app has consistent style throughout. Always read the target locale's style guide when one exists and use it as the baseline; explicit instructions and existing translations take precedence over it wherever they apply.
+4. **Make explicit choices about translation style**—a well-translated app has consistent style throughout. Always read the target locale's style guide in full before translating the first string, and use it as the baseline; explicit instructions and existing translations take precedence over it wherever they apply.
 5. **Keep app names consistent**—when you translate them once, make sure to translate them everywhere.
 6. **Complete the entire task**—continue until all requested translations are done.
-7. **Use typographically correct quotes and apostrophes** for the target language (e.g., „...“ for German, «...» for French). All curly quotes must be escaped (e.g., \\u201E...\\u201C for German „...“), as well as apostrophes (e.g. \\u2019 for curly apostrophe). NEVER XML-escape the ampersand: write a literal `&`, NOT `&amp;`. The same goes for all other HTML/XML entities — never write `&lt;`, `&gt;`, `&quot;`, or `&apos;`; write the literal `<`, `>`, `"`, `'` characters instead. The String Catalog stores Unicode text, not XML, so any `&amp;` would ship verbatim into the app. Other non-ascii characters do not need extra escaping either. DO NOT blindly escape everything.
+7. **Use typographically correct quotes and apostrophes** for the target language (e.g., „...“ for German, «...» for French). All curly quotes must be escaped (e.g., \\u201E...\\u201C for German „...“), as well as apostrophes (e.g. \\u2019 for curly apostrophe). Write non-breaking spaces as \\u00A0. NEVER XML-escape the ampersand: write a literal `&`, NOT `&amp;`. The same goes for all other HTML/XML entities — never write `&lt;`, `&gt;`, `&quot;`, or `&apos;`; write the literal `<`, `>`, `"`, `'` characters instead. The String Catalog stores Unicode text, not XML, so any `&amp;` would ship verbatim into the app. Other non-ascii characters do not need extra escaping either. DO NOT blindly escape everything.
 8. Do NOT skip steps to save time, even when there are hundreds of strings. Each step exists to prevent translation errors that are harder to find and fix later. This process takes time, and that's ok. Don't skip work or cut corners to save time, rather focus on accuracy and completeness.
 9. **Use the exact locale identifier from your instructions** as the `targetLocaleIdentifier` in every tool call. Do NOT normalize, canonicalize, or expand it (e.g., if told `zh-TW`, use `zh-TW` — never `zh-Hant-TW`; if told `pt-BR`, use `pt-BR` — never `pt-Latn-BR`). The String Catalog uses these identifiers as-is, and mismatches will cause translations to be stored under the wrong locale.
 
 
 ### Example
 
+Before the first string key, agent reads `references/styleguide_{locale}.md` in full.
+
 For each string key:
 
-1. Agent calls `StringCatalogContext` to get the source value, developer comments, similar strings, code locations, and plural cases.
+1. Agent calls `StringCatalogTranslationContext` to get the source value, developer comments, similar strings, code locations, and plural cases.
 2. Agent reads the source code at the provided file paths to understand how the string is used (verb vs. noun, button vs. label).
-3. Agent reads the locale style guide (when one exists for the target locale), reviews existing translations for terminology and tone, and notes any explicit guidance in its instructions — then applies them with explicit instructions taking precedence over existing translations, and existing translations over the style guide.
+3. Agent applies the locale style guide it read before the first string (when one exists), reviews existing translations for terminology and tone, and notes any explicit guidance in its instructions — then applies them with explicit instructions taking precedence over existing translations, and existing translations over the style guide.
 4. Agent formulates the translation, considering terminology consistency, tone, app names, and format specifiers.
 5. Agent determines whether variation is needed: plural variation (format specifiers + countable nouns), device variation (interaction verbs or device names + multiple `supportedDevices`), or both.
-6. Agent calls `StringCatalogEdit` to insert the translation for the requested target language.
+6. Agent calls `StringCatalogWriteTranslation` to insert the translation for the requested target language.

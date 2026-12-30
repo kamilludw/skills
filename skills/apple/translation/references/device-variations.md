@@ -9,7 +9,7 @@ Is the source string already varied by device?
 ├─ Yes → You MUST vary by device in the target language, using the same device keys.
 └─ No → Does the string reference a device-specific interaction or device name?
     ├─ No → Do NOT add device variations. Use simple `translation` or plural variation.
-    └─ Yes → Is `supportedDevices` present in context with ≥ 2 device keys?
+    └─ Yes → Is `supportedDevices` present in context?
         ├─ No → Do NOT vary (single-platform app, no meaningful split).
         └─ Yes → Use `variationTranslation` with `topLevelVariation` keyed by device.
 ```
@@ -130,6 +130,6 @@ See [references/plural-variations.md](references/plural-variations.md) for more 
 
 ## Critical Rules
 
-* The `StringCatalogContext` tool will tell you what device keys are available. `device.other` is a fallback for any unknown device.
+* The `StringCatalogTranslationContext` tool will tell you what device keys are available. `device.other` is a fallback for any unknown device.
 * When plural variations are required, provide all plural cases from `relevantPluralCases` for every device key **except** `device.other`, which is always a flat fallback string.
 * The `device.other` fallback must use plain format specifiers (`%lld`), not substitution references (`%#@name@`). Fallback values cannot be further varied.

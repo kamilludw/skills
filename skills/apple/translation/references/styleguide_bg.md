@@ -80,7 +80,7 @@
 ## Punctuation
 
 - **Bulgarian Quotation Marks**: Use „ (\u201E) as the opening quotation mark and “ (\u201C) as the closing quotation mark. Do not use quotation marks around app names, UI navigation paths, button names, or variables representing a person's name or email address. Add quotes around UI elements only when they genuinely aid readability.
-  - *Source:* "Click \u201CDone\u201D." → *Target:* "Щракнете върху Готово." (no quotes around button name)
+  - *Source:* "Click \u201CDone\u201D." → *Target:* "Щракнете Готово." (no quotes around button name)
   - *Source:* "Select Messages > Settings > iMessage." → *Target:* "Изберете Съобщения > Настройки > iMessage" (no quotes in path)
 
 - **Spacing After Punctuation**: Use a space after full stops, commas, semicolons and other punctuation marks unless otherwise required by source.
@@ -89,7 +89,7 @@
 
 - **Replace**: The # symbol to denote numbers or positions is not used in Bulgarian text — replace it with № followed by a non-breaking space. The `&` symbol should be translated as и in regular text. Keep `&` only when it is part of a trademark or product name (e.g. Plug&Play), with no spaces around it.
   - *Source:* "Track #5" → *Target:* "Запис №\u00A05" (use \u00A0 between № and the digit)
-  - *Source:* "Cut & Paste" → *Target:* "Изрязване и поставяне"
+  - *Source:* "Cut & Paste" (command) → *Target:* "Изрежи и постави"
   - *Source:* "Plug&Play" → *Target:* "Plug&Play"
 
 ## Interface Elements
